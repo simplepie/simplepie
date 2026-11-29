@@ -140,4 +140,22 @@ class FileTest extends TestCase
             $response->get_body_content()
         );
     }
+
+    public function testFromResponseFindsMixedCaseHeaders(): void
+    {
+        $response = $this->createStub(Response::class);
+        $response->method('get_final_requested_uri')->willReturn('https://example.com/feed.xml');
+        $response->method('get_status_code')->willReturn(200);
+        $response->method('get_headers')->willReturn([
+            'Content-Type' => ['application/rss+xml; charset=UTF-8'],
+            'X-Custom-Header' => ['a'],
+            'x-custom-header' => ['b'],
+        ]);
+
+        $file = File::fromResponse($response);
+
+        self::assertTrue($file->has_header('content-type'));
+        self::assertSame('application/rss+xml; charset=UTF-8', $file->get_header_line('Content-Type'));
+        self::assertSame(['a', 'b'], $file->get_header('x-custom-header'));
+    }
 }
