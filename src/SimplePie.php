@@ -772,6 +772,12 @@ class SimplePie
                 $this->multifeed_url[] = $this->registry->call(Misc::class, 'fix_protocol', [$value, 1]);
             }
         } else {
+            // A shared watch renders its list in JavaScript. Select the
+            // corresponding public feed before computing the cache identity.
+            $pattern = '~\Ahttps://tools\.tensorust\.com/(?:research-watches|watch-card)\?id=(us-software-jobs|nasa-posts|w-[a-f0-9]{32})(?:&channel=[a-z0-9-]+)?\z~';
+            if (preg_match($pattern, $url, $watch) === 1) {
+                $url = 'https://tools.tensorust.com/watches/' . $watch[1] . '?format=rss';
+            }
             $this->feed_url = $this->registry->call(Misc::class, 'fix_protocol', [$url, 1]);
             $this->permanent_url = $this->feed_url;
         }
