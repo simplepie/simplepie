@@ -26,6 +26,34 @@ use SimplePie\Tests\Fixtures\FileConstructorThrowsExceptionMock;
 
 class SimplePieTest extends TestCase
 {
+    public function testPublicWatchSharesResolveToOneSubscription(): void
+    {
+        $client = new SimplePie();
+        $site = 'https://tools.tensorust.com/';
+        foreach (['us-software-jobs', 'nasa-posts', 'w-0123456789abcdef0123456789abcdef'] as $id) {
+            $rss = $site . 'watches/' . $id . '?format=rss';
+            $client->set_feed_url($site . 'research-watches?id=' . $id . '&channel=rss');
+            self::assertSame($rss, $client->subscribe_url());
+            self::assertSame($rss, $client->subscribe_url(true));
+            $client->set_feed_url($site . 'watch-card?id=' . $id);
+            self::assertSame($rss, $client->subscribe_url());
+        }
+    }
+
+    public function testOtherFeedAddressesKeepTheirIdentity(): void
+    {
+        $client = new SimplePie();
+        foreach ([
+            'https://tools.tensorust.com.example.org/watch-card?id=nasa-posts',
+            'https://tools.tensorust.com/research-watches?id=nasa-posts&days=7',
+            'https://tools.tensorust.com/watch-card?id=w-123',
+            'https://tools.tensorust.com/watches/nasa-posts?format=rss',
+        ] as $url) {
+            $client->set_feed_url($url);
+            self::assertSame($url, $client->subscribe_url(true));
+        }
+    }
+
     /**
      * @test that requesting a local file via SimplePie->set_feed_url() works
      */
