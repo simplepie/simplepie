@@ -179,6 +179,11 @@ class IPv6
                     return false;
                 }
 
+                // Nor contain anything but hex digits (hexdec() raises a deprecation for them)
+                if (strspn($ipv6_part, '0123456789abcdefABCDEF') !== strlen($ipv6_part)) {
+                    return false;
+                }
+
                 // Remove leading zeros (this is safe because of the above)
                 $ipv6_part = ltrim($ipv6_part, '0');
                 if ($ipv6_part === '') {
