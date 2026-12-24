@@ -170,6 +170,93 @@ class SimplePieTest extends TestCase
     }
 
     /**
+     * @return iterable<string, array{string}>
+     */
+    public static function provideCacheTypes(): iterable
+    {
+        yield 'legacy cache' => ['legacy'];
+        yield 'PSR-16 cache' => ['psr16'];
+    }
+
+    /**
+     * @dataProvider provideCacheTypes
+     */
+    public function testFailedRequestIsRememberedWhenFailureCacheDurationIsSet(string $cacheType): void
+    {
+        $server = new MockWebServer();
+        $server->start();
+        $url = $server->setResponseOfPath('/failing', new MockWebServerResponse('Error', [], 500));
+
+        $cacheDir = sys_get_temp_dir() . '/simplepie-test-' . uniqid();
+        mkdir($cacheDir);
+        $arrayCache = $this->createArrayCache();
+
+        for ($i = 0; $i < 2; $i++) {
+            $simplepie = new SimplePie();
+            $simplepie->set_feed_url($url);
+            $simplepie->set_failure_cache_duration(60);
+            if ($cacheType === 'psr16') {
+                $simplepie->set_cache($arrayCache);
+            } else {
+                $simplepie->set_cache_location($cacheDir);
+            }
+
+            self::assertFalse($simplepie->init());
+            self::assertSame('Retrieved unsupported status code "500"', $simplepie->error());
+        }
+
+        self::assertNotNull($server->getRequestByOffset(0));
+        self::assertNull($server->getRequestByOffset(1));
+        $server->stop();
+        array_map('unlink', glob($cacheDir . '/*') ?: []);
+        rmdir($cacheDir);
+    }
+
+    public function testFailedRequestIsNotRememberedByDefault(): void
+    {
+        $server = new MockWebServer();
+        $server->start();
+        $url = $server->setResponseOfPath('/failing', new MockWebServerResponse('Error', [], 500));
+
+        $cache = $this->createArrayCache();
+
+        for ($i = 0; $i < 2; $i++) {
+            $simplepie = new SimplePie();
+            $simplepie->set_feed_url($url);
+            $simplepie->set_cache($cache);
+            self::assertFalse($simplepie->init());
+        }
+
+        self::assertNotNull($server->getRequestByOffset(1));
+        $server->stop();
+    }
+
+    private function createArrayCache(): CacheInterface
+    {
+        /** @var array<string, mixed> $items */
+        $items = [];
+        $cache = $this->createMock(CacheInterface::class);
+        $cache->method('get')->willReturnCallback(function ($key, $default = null) use (&$items) {
+            return $items[$key] ?? $default;
+        });
+        $cache->method('set')->willReturnCallback(function ($key, $value) use (&$items): bool {
+            $items[$key] = $value;
+
+            return true;
+        });
+        $cache->method('delete')->willReturnCallback(function ($key) use (&$items): bool {
+            unset($items[$key]);
+
+            return true;
+        });
+        $cache->method('has')->willReturnCallback(function ($key) use (&$items): bool {
+            return isset($items[$key]);
+        });
+
+        return $cache;
+    }
+
+    /**
      * @test that requesting a feed from cache works
      */
     public function testRequestingAFeedFromCacheWorks(): void
