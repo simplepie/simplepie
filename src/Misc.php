@@ -2235,8 +2235,13 @@ JS;
      * @param string $to_url the URL about to be requested.
      * @return array<int, mixed> the cURL options to use for $to_url.
      */
-    public static function curl_options_for_origin(array $curl_options, string $from_url, string $to_url)
+    public static function curl_options_for_origin(array $curl_options, string $from_url, string $to_url): array
     {
+        // Without the cURL extension, its constants are not defined and the options are not used
+        if (!extension_loaded('curl')) {
+            return $curl_options;
+        }
+
         $origins = [];
         foreach ([$from_url, $to_url] as $url) {
             $url_parts = parse_url(strtolower($url));
@@ -2252,6 +2257,9 @@ JS;
         if ($origins[0] === null || $origins[0] !== $origins[1]) {
             unset(
                 $curl_options[CURLOPT_USERPWD],
+                $curl_options[CURLOPT_USERNAME],
+                $curl_options[CURLOPT_PASSWORD],
+                $curl_options[CURLOPT_XOAUTH2_BEARER],
                 $curl_options[CURLOPT_COOKIE],
                 $curl_options[CURLOPT_HTTPHEADER],
                 $curl_options[CURLOPT_POST],

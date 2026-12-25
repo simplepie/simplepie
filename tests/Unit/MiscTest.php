@@ -750,6 +750,9 @@ class MiscTest extends TestCase
         $curlOptions = [
             CURLOPT_USERAGENT => 'Example',
             CURLOPT_USERPWD => 'bob:password',
+            CURLOPT_USERNAME => 'bob',
+            CURLOPT_PASSWORD => 'password',
+            CURLOPT_XOAUTH2_BEARER => 'token',
             CURLOPT_COOKIE => 'session=secret',
             CURLOPT_HTTPHEADER => ['X-Api-Key: secret'],
             CURLOPT_POST => true,
