@@ -220,6 +220,31 @@ class ClientsTest extends TestCase
     }
 
     /**
+     * A redirect to a location that is not http(s) must not be followed.
+     *
+     * @dataProvider clientsProvider
+     */
+    public function testRedirectToNonHttpLocationIsRejected(Client $client): void
+    {
+        $server = new MockWebServer();
+        $server->start();
+
+        $url = $server->setResponseOfPath(
+            '/redirect',
+            new MockWebServerResponse('', ['Location: file:///etc/passwd'], 301)
+        );
+
+        try {
+            $this->expectException(ClientException::class);
+            $this->expectExceptionMessage('Invalid redirect location');
+
+            $client->request(Client::METHOD_GET, $url);
+        } finally {
+            $server->stop();
+        }
+    }
+
+    /**
      * @return iterable<array{client: Client, kind: "remote"|"remote-gzip", endianness: "le"|"be"}>
      */
     public static function utf16Provider(): iterable
