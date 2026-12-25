@@ -1424,6 +1424,19 @@ XML
         self::assertSame('not a date', $item->get_date_raw());
     }
 
+    public function test_get_date_raw_is_escaped_once(): void
+    {
+        $feed = new SimplePie();
+        $feed->set_raw_data('<rss version="2.0"><channel><item><pubDate>10 Jan 2023 &amp; later</pubDate></item></channel></rss>');
+        $feed->enable_cache(false);
+        $feed->init();
+
+        $item = $feed->get_item(0);
+        self::assertInstanceOf(Item::class, $item);
+
+        self::assertSame('10 Jan 2023 &amp; later', $item->get_date_raw());
+    }
+
     public function test_get_datetime_with_timezone_offset(): void
     {
         $default = date_default_timezone_get();

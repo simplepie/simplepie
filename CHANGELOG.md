@@ -40,7 +40,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Deprecated
 
 - `SimplePie\SimplePie::set_item_limit()` is deprecated since it only affects multi-feed mode, which has been deprecated in SimplePie 1.9 (by @jtojnar in [#954](https://github.com/simplepie/simplepie/pull/954))
-- `SimplePie\Item::get_local_date()` is deprecated since it relies on `strftime()`, which is deprecated in PHP 8.1 and removed in PHP 9 (by @jgalea in [#996](https://github.com/simplepie/simplepie/pull/996))
+- `SimplePie\Item::get_local_date()` is deprecated since it relies on `strftime()`, which is deprecated in PHP 8.1 and will be removed in PHP 9 (by @jgalea in [#996](https://github.com/simplepie/simplepie/pull/996))
 
 ### Removed
 
