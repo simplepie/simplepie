@@ -14,6 +14,7 @@ use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\UriFactoryInterface;
 use SimplePie\HTTP\Client;
+use SimplePie\HTTP\ClientException;
 use SimplePie\HTTP\Psr18Client;
 use SimplePie\HTTP\Response;
 
@@ -113,5 +114,36 @@ class Psr18ClientTest extends TestCase
         self::assertSame(200, $response->get_status_code());
         self::assertSame('https://example.com/redirect', $response->get_permanent_uri());
         self::assertSame('https://example.com/feed.xml', $response->get_final_requested_uri());
+    }
+
+    /**
+     * The HTTP client might support other schemes, so it must not get the request.
+     */
+    public function testRedirectToNonHttpLocationIsRejected(): void
+    {
+        $request = $this->createMock(RequestInterface::class);
+        $request->method('withUri')->willReturn($request);
+
+        $requestFactory = $this->createMock(RequestFactoryInterface::class);
+        $requestFactory->method('createRequest')->willReturn($request);
+
+        $response = $this->createMock(ResponseInterface::class);
+        $response->method('getStatusCode')->willReturn(302);
+        $response->method('hasHeader')->with('Location')->willReturn(true);
+        $response->method('getHeaderLine')->with('Location')->willReturn('file:///etc/passwd');
+
+        $httpClient = $this->createMock(ClientInterface::class);
+        $httpClient->expects(self::once())->method('sendRequest')->willReturn($response);
+
+        $client = new Psr18Client(
+            $httpClient,
+            $requestFactory,
+            $this->createMock(UriFactoryInterface::class)
+        );
+
+        $this->expectException(ClientException::class);
+        $this->expectExceptionMessage('Invalid redirect location');
+
+        $client->request(Client::METHOD_GET, 'https://example.com/redirect');
     }
 }
