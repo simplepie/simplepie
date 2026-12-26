@@ -776,4 +776,11 @@ class MiscTest extends TestCase
     {
         self::assertSame($expected, Misc::url_remove_credentials($url));
     }
+
+    public function testAbsolutizeUrlLongPercentEncoding(): void
+    {
+        // Long enough for PCRE to fail on the pattern normalising percent-encoded sequences
+        $url = 'http://example.net/' . str_repeat('%41', 200000);
+        self::assertSame($url, Misc::absolutize_url($url, 'http://example.net/'));
+    }
 }
