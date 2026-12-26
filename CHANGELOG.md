@@ -37,6 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Feeds with whitespace before the XML declaration are parsed instead of being rejected as invalid XML (by @jgalea in [#1005](https://github.com/simplepie/simplepie/pull/1005))
 - `Psr18Client` resolves relative `Location` redirect headers against the current URL (by @ziegenberg in [#1018](https://github.com/simplepie/simplepie/pull/1018))
 - PSR-16 cache: Feeds reached through a redirect or autodiscovery are now loaded from the cache instead of being downloaded each time (by @jgalea in [#1036](https://github.com/simplepie/simplepie/pull/1036))
+- Cached feeds that were reached through a redirect or autodiscovery now resolve relative URLs against the URL of the feed instead of the requested URL (by @Art4 in [#1038](https://github.com/simplepie/simplepie/pull/1038))
 
 ### Deprecated
 
