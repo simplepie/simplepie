@@ -1726,6 +1726,7 @@ class SimplePie
         $this->multifeed_objects = [];
         $cache = false;
         $cacheKey = '';
+        $requestedUrl = $this->feed_url;
 
         if ($this->feed_url !== null) {
             $parsed_feed_url = $this->registry->call(Misc::class, 'parse_url', [$this->feed_url]);
@@ -1748,6 +1749,8 @@ class SimplePie
 
             // Fetch the data into $this->raw_data
             if (($fetched = $this->fetch_data($cache)) === true) {
+                $this->restore_urls_from_cache();
+
                 return true;
             } elseif ($fetched === false) {
                 return false;
@@ -1823,6 +1826,12 @@ class SimplePie
                     }
                     $this->data['build'] = Misc::get_build();
 
+                    // See restore_urls_from_cache()
+                    if ($this->feed_url !== $requestedUrl || $this->permanent_url !== $requestedUrl) {
+                        $this->data['final_url'] = $this->feed_url;
+                        $this->data['permanent_url'] = $this->permanent_url;
+                    }
+
                     // Cache the file if caching is enabled
                     $this->data['cache_expiration_time'] = $this->cache_duration + time();
 
@@ -1860,6 +1869,20 @@ class SimplePie
         $this->registry->call(Misc::class, 'error', [$this->error, E_USER_NOTICE, __FILE__, __LINE__]);
 
         return false;
+    }
+
+    /**
+     * Restore the URLs of a cached feed that was reached through a redirect or autodiscovery
+     *
+     * Only the requested URL is known when the feed is loaded from the cache,
+     * but relative URLs have to be resolved against the URL of the feed.
+     */
+    private function restore_urls_from_cache(): void
+    {
+        if (isset($this->data['final_url'], $this->data['permanent_url'])) {
+            $this->feed_url = $this->data['final_url'];
+            $this->permanent_url = $this->data['permanent_url'];
+        }
     }
 
     /**
