@@ -37,6 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Feeds with whitespace before the XML declaration are parsed instead of being rejected as invalid XML (by @jgalea in [#1005](https://github.com/simplepie/simplepie/pull/1005))
 - `Psr18Client` resolves relative `Location` redirect headers against the current URL (by @ziegenberg in [#1018](https://github.com/simplepie/simplepie/pull/1018))
 - PSR-16 cache: Feeds reached through a redirect or autodiscovery are now loaded from the cache instead of being downloaded each time (by @jgalea in [#1036](https://github.com/simplepie/simplepie/pull/1036))
+- `Sanitize`: Strip all event handler attributes (those named `on*`, such as `onmouseenter`) instead of a fixed list. This also applies to a custom list passed to `strip_attributes()`, only an empty list turns it off (by @TowyTowy in [#987](https://github.com/simplepie/simplepie/pull/987))
 
 ### Deprecated
 
