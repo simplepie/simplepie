@@ -262,6 +262,11 @@ class Sanitize implements RegistryAware
     }
 
     /**
+     * Set the attributes to strip
+     *
+     * Unless the list is empty, all event handler attributes (`on*`) are stripped
+     * too. An empty list keeps them.
+     *
      * @param string[]|string $attribs
      * @return void
      */
@@ -760,15 +765,14 @@ class Sanitize implements RegistryAware
     /**
      * Strip all inline event handler attributes.
      *
-     * The HTML standard defines event handler content attributes as attributes
-     * whose name begins with "on" (e.g. `onclick`, `onmouseenter`, `onerror`).
-     * Each one is a JavaScript entry point and therefore an XSS vector. Because
-     * new ones keep being added, they cannot be reliably enumerated one-by-one
-     * in {@see $strip_attributes}, so we strip them generically. c.f. issue #872
+     * According to the HTML standard, the name of an event handler always starts
+     * with "on" (e.g. `onclick`, `onmouseenter`, `onerror`).
+     * As new ones keep being added, they are matched by name instead of being
+     * listed one by one in {@see $strip_attributes}. c.f. issue #872
      *
-     * @return void
+     * @see https://html.spec.whatwg.org/multipage/webappapis.html#event-handler-attributes
      */
-    protected function strip_event_handler_attributes(DOMXPath $xpath): void
+    private function strip_event_handler_attributes(DOMXPath $xpath): void
     {
         // Attribute names are lower-cased by the HTML parser, but normalise
         // defensively so the match does not depend on that behaviour.

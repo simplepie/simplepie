@@ -135,15 +135,39 @@ HTML
 
         $actual = $sanitize->sanitize($given, SIMPLEPIE_CONSTRUCT_HTML, 'http://example.com/');
 
-        self::assertStringNotContainsStringIgnoringCase(
-            $attribute,
-            $actual,
-            'The event handler attribute should have been stripped'
+        self::assertSame('<h1>Heading</h1>', $actual);
+    }
+
+    public function testSanitizeStripsEventHandlerAttributesWithCustomList(): void
+    {
+        $sanitize = new SimplePie_Sanitize();
+        $sanitize->set_registry(new SimplePie_Registry());
+        $sanitize->strip_attributes(['id']);
+
+        self::assertSame(
+            '<h1 class="b">Heading</h1>',
+            $sanitize->sanitize('<h1 id="a" class="b" onwheel="handler()">Heading</h1>', SIMPLEPIE_CONSTRUCT_HTML)
         );
-        self::assertStringContainsString(
-            'Heading',
-            $actual,
-            'The element content should be preserved'
-        );
+    }
+
+    public function testSanitizeKeepsEventHandlerAttributesWithEmptyList(): void
+    {
+        $sanitize = new SimplePie_Sanitize();
+        $sanitize->set_registry(new SimplePie_Registry());
+        $sanitize->strip_attributes([]);
+
+        $given = '<h1 id="a" onwheel="handler()">Heading</h1>';
+
+        self::assertSame($given, $sanitize->sanitize($given, SIMPLEPIE_CONSTRUCT_HTML));
+    }
+
+    public function testSanitizeKeepsAttributesThatAreNotEventHandlers(): void
+    {
+        $sanitize = new SimplePie_Sanitize();
+        $sanitize->set_registry(new SimplePie_Registry());
+
+        $given = '<a href="http://example.com/" title="onclick" data-onclick="x">link</a>';
+
+        self::assertSame($given, $sanitize->sanitize($given, SIMPLEPIE_CONSTRUCT_HTML, 'http://example.com/'));
     }
 }
