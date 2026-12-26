@@ -18,6 +18,11 @@ use XMLParser;
  */
 class Parser implements RegistryAware
 {
+    /**
+     * Atom 1.0 namespace with the scheme mistyped as https, treated as NAMESPACE_ATOM_10.
+     */
+    private const NAMESPACE_ATOM_10_WRONG = 'https://www.w3.org/2005/Atom';
+
     /** @var int */
     public $error_code;
     /** @var string */
@@ -64,7 +69,7 @@ class Parser implements RegistryAware
      */
     public function parse(string &$data, string $encoding, string $url = '')
     {
-        if (class_exists('DOMXpath') && function_exists('Mf2\parse')) {
+        if (class_exists('DOMXpath') && function_exists('Mf2\parse') && self::may_contain_microformats($data, $encoding)) {
             $doc = new \DOMDocument();
             @$doc->loadHTML($data);
             $xpath = new \DOMXpath($doc);
@@ -107,6 +112,11 @@ class Parser implements RegistryAware
         elseif (substr($data, 0, 3) === "\xEF\xBB\xBF") {
             $data = substr($data, 3);
         }
+
+        // The XML declaration must be the very first thing in the document, but
+        // plenty of feeds are served with a stray newline or space in front of it.
+        // Only strip it when followed by `<`, so a UTF-16LE character like `\n\x00` is not split.
+        $data = (string) preg_replace('/^[ \n\r\t\v]+</', '<', $data);
 
         if (substr($data, 0, 5) === '<?xml' && strspn(substr($data, 5, 1), "\x09\x0A\x0D\x20") && ($pos = strpos($data, '?>')) !== false) {
             $declaration = $this->registry->create(DeclarationParser::class, [substr($data, 5, $pos - 5)]);
@@ -387,6 +397,10 @@ class Parser implements RegistryAware
                     $namespace = \SimplePie\SimplePie::NAMESPACE_ITUNES;
                 }
 
+                if ($namespace === self::NAMESPACE_ATOM_10_WRONG) {
+                    $namespace = \SimplePie\SimplePie::NAMESPACE_ATOM_10;
+                }
+
                 // Normalize the Media RSS namespaces
                 if ($namespace === \SimplePie\SimplePie::NAMESPACE_MEDIARSS_WRONG ||
                     $namespace === \SimplePie\SimplePie::NAMESPACE_MEDIARSS_WRONG2 ||
@@ -656,6 +670,22 @@ class Parser implements RegistryAware
                            'child' => ['' => $channel]]];
         $this->data = ['child' => ['' => ['rss' => $rss]]];
         return true;
+    }
+
+    /**
+     * Cheap check that rules out the h-feed/h-entry query below without building a DOM.
+     * For ASCII-compatible input the class names can only appear literally
+     * or spelled with character references.
+     */
+    private static function may_contain_microformats(string $data, string $encoding): bool
+    {
+        if (!in_array(strtoupper($encoding), ['UTF-8', 'US-ASCII'], true)) {
+            return true;
+        }
+
+        return strpos($data, 'h-feed') !== false
+            || strpos($data, 'h-entry') !== false
+            || preg_match('/&#(?:0*(?:45|10[0-4]|11[0-6]|12[01])(?![0-9])|x0*(?:2d|6[0-9a-f]|7[0-9])(?![0-9a-f]))/i', $data) === 1;
     }
 
     private static function set_doctype(string $data): string
