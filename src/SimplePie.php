@@ -1725,6 +1725,7 @@ class SimplePie
         $this->check_modified = false;
         $this->multifeed_objects = [];
         $cache = false;
+        $cacheKey = '';
 
         if ($this->feed_url !== null) {
             $parsed_feed_url = $this->registry->call(Misc::class, 'parse_url', [$this->feed_url]);
@@ -1740,6 +1741,10 @@ class SimplePie
             if ($this->enable_cache && $scheme !== '') {
                 $cache = $this->get_cache($this->feed_url);
             }
+
+            // fetch_data() changes $this->feed_url when it follows a redirect or discovers a feed,
+            // but the next request will look for the URL we were given.
+            $cacheKey = $this->get_cache_filename($this->feed_url);
 
             // Fetch the data into $this->raw_data
             if (($fetched = $this->fetch_data($cache)) === true) {
@@ -1821,7 +1826,7 @@ class SimplePie
                     // Cache the file if caching is enabled
                     $this->data['cache_expiration_time'] = $this->cache_duration + time();
 
-                    if ($cache instanceof DataCache && !$cache->set_data($this->get_cache_filename($this->feed_url), $this->data, $this->cache_duration)) {
+                    if ($cache instanceof DataCache && !$cache->set_data($cacheKey, $this->data, $this->cache_duration)) {
                         trigger_error("$this->cache_location is not writable. Make sure you've set the correct relative or absolute path, and that the location is server-writable.", E_USER_WARNING);
                     }
                     return true;

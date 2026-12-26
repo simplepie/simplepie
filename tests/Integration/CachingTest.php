@@ -7,6 +7,8 @@ declare(strict_types=1);
 
 namespace SimplePie\Tests\Integration;
 
+use donatj\MockWebServer\MockWebServer;
+use donatj\MockWebServer\Response as MockWebServerResponse;
 use Exception;
 use PHPUnit\Framework\TestCase;
 use Psr\SimpleCache\CacheInterface;
@@ -113,6 +115,66 @@ class CachingTest extends TestCase
         }
 
         self::assertSame($expectedDataWritten, $writtenData);
+    }
+
+    /**
+     * @dataProvider provideIndirectFeedPaths
+     */
+    public function testFeedFoundThroughAnotherUrlIsLoadedFromPsr16Cache(string $path): void
+    {
+        $server = new MockWebServer();
+        $server->start();
+        $server->setResponseOfPath('/feed', new MockWebServerResponse(
+            '<rss version="2.0"><channel><title>Test</title><item><title>Item</title></item></channel></rss>',
+            ['Content-Type: application/rss+xml']
+        ));
+        $server->setResponseOfPath('/redirect', new MockWebServerResponse('', ['Location: /feed'], 301));
+        $server->setResponseOfPath('/page', new MockWebServerResponse(
+            '<html><head><link rel="alternate" type="application/rss+xml" href="/feed"></head></html>',
+            ['Content-Type: text/html']
+        ));
+
+        /** @var array<string, mixed> $stored */
+        $stored = [];
+        $cache = $this->createMock(CacheInterface::class);
+        $cache->method('get')->willReturnCallback(function (string $key, $default) use (&$stored) {
+            return $stored[$key] ?? $default;
+        });
+        $cache->method('set')->willReturnCallback(function (string $key, $value) use (&$stored): bool {
+            $stored[$key] = $value;
+            return true;
+        });
+        $cache->method('delete')->willReturnCallback(function (string $key) use (&$stored): bool {
+            unset($stored[$key]);
+            return true;
+        });
+
+        $url = $server->getServerRoot() . $path;
+        $quantities = [];
+        for ($i = 0; $i < 3; $i++) {
+            $feed = new SimplePie();
+            $feed->set_cache($cache);
+            $feed->set_feed_url($url);
+            $feed->init();
+            $quantities[] = $feed->get_item_quantity();
+        }
+
+        $thirdRequest = $server->getRequestByOffset(2);
+        $server->stop();
+
+        self::assertSame([1, 1, 1], $quantities);
+        self::assertNull($thirdRequest, 'Only the first load should send its two requests');
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function provideIndirectFeedPaths(): array
+    {
+        return [
+            'redirect' => ['/redirect'],
+            'autodiscovery' => ['/page'],
+        ];
     }
 
     /**
