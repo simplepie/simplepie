@@ -80,4 +80,53 @@ class DateTest extends TestCase
             $date->date_w3cdtf($data)
         );
     }
+
+    /**
+     * @return iterable<array{string, int}>
+     */
+    public static function timezonesProvider(): iterable
+    {
+        yield 'ADT' => ['ADT', -10800];
+        yield 'AST' => ['AST', -14400];
+        yield 'AWDT' => ['AWDT', 32400];
+        yield 'AWST' => ['AWST', 28800];
+        yield 'CHST' => ['CHST', 36000];
+        yield 'EST' => ['EST', -18000];
+        yield 'GMT' => ['GMT', 0];
+        yield 'HDT' => ['HDT', -32400];
+        yield 'HKT' => ['HKT', 28800];
+        yield 'HST' => ['HST', -36000];
+        yield 'IDT' => ['IDT', 10800];
+        yield 'IST' => ['IST', 19800];
+        yield 'MEST' => ['MEST', 7200];
+        yield 'MET' => ['MET', 3600];
+        yield 'MSD' => ['MSD', 14400];
+        yield 'MSK' => ['MSK', 10800];
+        yield '+0530' => ['+0530', 19800];
+        yield '+05:30' => ['+05:30', 19800];
+        yield 'GMT+0530' => ['GMT+0530', 19800];
+        yield 'GMT-0300' => ['GMT-0300', -10800];
+        yield 'UTC+05:30' => ['UTC+05:30', 19800];
+    }
+
+    /**
+     * @dataProvider timezonesProvider
+     */
+    public function testRfc2822Timezones(string $timezone, int $offset): void
+    {
+        $date = new Date();
+        self::assertSame(
+            784041330 - $offset,
+            $date->date_rfc2822('Sat, 05 Nov 1994 13:15:30 ' . $timezone)
+        );
+    }
+
+    public function testRfc850Timezone(): void
+    {
+        $date = new Date();
+        self::assertSame(
+            784041330 - 19800,
+            $date->date_rfc850('Saturday, 05-Nov-94 13:15:30 IST')
+        );
+    }
 }
