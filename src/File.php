@@ -111,12 +111,22 @@ class File implements Response
             if (!$force_fsockopen && function_exists('curl_exec')) {
                 $this->method = \SimplePie\SimplePie::FILE_SOURCE_REMOTE | \SimplePie\SimplePie::FILE_SOURCE_CURL;
                 $fp = self::curlInit($url, $timeout, $headers, $useragent, $curl_options);
+                if ($fp === null) {
+                    $this->error = 'cURL refused an option';
+                    $this->success = false;
+                    return;
+                }
                 $responseHeaders = curl_exec($fp);
                 if (curl_errno($fp) === CURLE_WRITE_ERROR || curl_errno($fp) === CURLE_BAD_CONTENT_ENCODING) {
                     if (\PHP_VERSION_ID < 80000) {
                         curl_close($fp);
                     }
                     $fp = self::curlInit($url, $timeout, $headers, $useragent, $curl_options, false);
+                    if ($fp === null) {
+                        $this->error = 'cURL refused an option';
+                        $this->success = false;
+                        return;
+                    }
                     $responseHeaders = curl_exec($fp);
                 }
                 $this->status_code = curl_getinfo($fp, CURLINFO_HTTP_CODE);
@@ -126,8 +136,8 @@ class File implements Response
                 } else {
                     // For PHPStan: `curl_exec` returns `false` only on error so the `is_string` check will always pass.
                     \assert(is_string($responseHeaders));
-                    if (curl_getinfo($fp, CURLINFO_HTTP_CONNECTCODE) !== 0) {
-                        // TODO: Replace with `CURLOPT_SUPPRESS_CONNECT_HEADERS` once PHP 7.2 support is dropped.
+                    if (!\defined('CURLOPT_SUPPRESS_CONNECT_HEADERS') && curl_getinfo($fp, CURLINFO_HTTP_CONNECTCODE) !== 0) {
+                        // libcurl older than 7.54 has no CURLOPT_SUPPRESS_CONNECT_HEADERS.
                         $responseHeaders = \SimplePie\HTTP\Parser::prepareHeaders($responseHeaders);
                     }
                     if (\PHP_VERSION_ID < 80000) {
@@ -140,7 +150,8 @@ class File implements Response
                         if ((in_array($this->status_code, [300, 301, 302, 303, 307]) || $this->status_code > 307 && $this->status_code < 400) && ($locationHeader = $this->get_header_line('location')) !== '' && $this->redirects < $redirects) {
                             $this->redirects++;
                             $location = \SimplePie\Misc::absolutize_url($locationHeader, $url);
-                            if ($location === false) {
+                            if ($location === false || !\SimplePie\Misc::is_remote_uri($location)) {
+                                $this->status_code = 0;
                                 $this->error = "Invalid redirect location, trying to base “{$locationHeader}” onto “{$url}”";
                                 $this->success = false;
                                 return;
@@ -215,7 +226,8 @@ class File implements Response
                                 $this->redirects++;
                                 $location = \SimplePie\Misc::absolutize_url($locationHeader, $url);
                                 $this->permanentUrlMutable = $this->permanentUrlMutable && ($this->status_code == 301 || $this->status_code == 308);
-                                if ($location === false) {
+                                if ($location === false || !\SimplePie\Misc::is_remote_uri($location)) {
+                                    $this->status_code = 0;
                                     $this->error = "Invalid redirect location, trying to base “{$locationHeader}” onto “{$url}”";
                                     $this->success = false;
                                     return;
@@ -264,14 +276,9 @@ class File implements Response
             }
         } else {
             $this->method = \SimplePie\SimplePie::FILE_SOURCE_LOCAL | \SimplePie\SimplePie::FILE_SOURCE_FILE_GET_CONTENTS;
-            if (empty($url) || !is_readable($url) || false === ($filebody = file_get_contents($url))) {
-                $this->body = '';
-                $this->error = sprintf('file "%s" is not readable', $url);
-                $this->success = false;
-            } else {
-                $this->body = $filebody;
-                $this->status_code = 200;
-            }
+            $this->body = '';
+            $this->error = sprintf('Fetching non-http(s) URI scheme not allowed, "%s" given.', $url);
+            $this->success = false;
         }
         if ($this->success) {
             assert($this->body !== null); // For PHPStan
@@ -366,8 +373,14 @@ class File implements Response
      */
     private function set_headers(array $headers): void
     {
-        $this->parsed_headers = $headers;
-        $this->headers = self::flatten_headers($headers);
+        // PSR-7 responses keep the header name case they received, but the lookups here are lowercase.
+        $normalized = [];
+        foreach ($headers as $name => $values) {
+            $name = strtolower((string) $name);
+            $normalized[$name] = array_merge($normalized[$name] ?? [], $values);
+        }
+        $this->parsed_headers = $normalized;
+        $this->headers = self::flatten_headers($normalized);
         $this->last_headers = $this->headers;
     }
 
@@ -416,7 +429,7 @@ class File implements Response
     /**
      * @param array<string, string> $headers
      * @param array<int, mixed> $curl_options
-     * @return \CurlHandle
+     * @return ?\CurlHandle null if cURL refused an option
      */
     private static function curlInit(
         string $url,
@@ -448,6 +461,9 @@ class File implements Response
         /** @var non-empty-string $url */
         curl_setopt($fp, CURLOPT_URL, $url);
         curl_setopt($fp, CURLOPT_HEADER, true);
+        if (\defined('CURLOPT_SUPPRESS_CONNECT_HEADERS')) {
+            curl_setopt($fp, CURLOPT_SUPPRESS_CONNECT_HEADERS, true);
+        }
         curl_setopt($fp, CURLOPT_RETURNTRANSFER, true);
         curl_setopt($fp, CURLOPT_FAILONERROR, true);
         curl_setopt($fp, CURLOPT_TIMEOUT, $timeout);
@@ -456,7 +472,10 @@ class File implements Response
         curl_setopt($fp, CURLOPT_USERAGENT, $useragent);
         curl_setopt($fp, CURLOPT_HTTPHEADER, $headers2);
         foreach ($curl_options as $curl_param => $curl_value) {
-            curl_setopt($fp, $curl_param, $curl_value);
+            if (!curl_setopt($fp, $curl_param, $curl_value)) {
+                // Cancel the request rather than sending it without all options
+                return null;
+            }
         }
 
         return $fp;
