@@ -741,6 +741,36 @@ class MiscTest extends TestCase
     }
 
     /**
+     * @return array<array{string}>
+     */
+    public static function invalidIpv6HostProvider(): array
+    {
+        return [
+            ['//[.]'],
+            ['http://[1.2]/'],
+            ['//[::1:2:3:4:5:6:7:8:9]'],
+            ['http://[1:2:3:4:5:6:7:8:9::]/'],
+            ['http://[1::2:3:4:5:6:7:8:9]/'],
+        ];
+    }
+
+    /**
+     * @dataProvider invalidIpv6HostProvider
+     */
+    public function testAbsolutizeUrlInvalidIpv6Host(string $url): void
+    {
+        $absolute = Misc::absolutize_url($url, 'http://example.net/');
+        self::assertIsString($absolute);
+        self::assertStringNotContainsString('[', $absolute);
+    }
+
+    public function testAbsolutizeUrlValidIpv6Host(): void
+    {
+        self::assertSame('http://[::1]/a', Misc::absolutize_url('http://[::1]/a', 'http://example.net/'));
+        self::assertSame('http://[::ffff:1.2.3.4]/', Misc::absolutize_url('http://[::ffff:1.2.3.4]/', 'http://example.net/'));
+    }
+
+    /**
      * Provider for the url_remove_credentials() tests
      *
      * @return array<array{string, string}>
