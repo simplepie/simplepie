@@ -603,4 +603,51 @@ HTML
         self::assertTrue($return, 'Failed fetching feed: ' . $error);
         self::assertSame(200, $feed->status_code());
     }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function getFeedsWithEventHandler(): iterable
+    {
+        yield 'RSS escaped HTML' => [
+            <<<XML
+<rss version="2.0">
+    <channel>
+        <item>
+            <description>&lt;h1 onmouseenter="handler()"&gt;Heading&lt;/h1&gt;</description>
+        </item>
+    </channel>
+</rss>
+XML
+            ,
+        ];
+
+        yield 'Atom XHTML content' => [
+            <<<XML
+<feed xmlns="http://www.w3.org/2005/Atom">
+    <entry>
+        <content type="xhtml">
+            <div xmlns="http://www.w3.org/1999/xhtml"><h1 onmouseenter="handler()">Heading</h1></div>
+        </content>
+    </entry>
+</feed>
+XML
+            ,
+        ];
+    }
+
+    /**
+     * @dataProvider getFeedsWithEventHandler
+     */
+    public function testItemContentStripsEventHandlerAttributes(string $data): void
+    {
+        $feed = new SimplePie();
+        $feed->set_raw_data($data);
+        $feed->enable_cache(false);
+        $feed->init();
+
+        $item = $feed->get_item(0);
+        self::assertNotNull($item);
+        self::assertSame('<h1>Heading</h1>', $item->get_content());
+    }
 }

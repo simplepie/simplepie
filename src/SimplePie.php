@@ -1509,7 +1509,12 @@ class SimplePie
     }
 
     /**
-     * @param string[]|string $attribs
+     * Set the attributes to strip
+     *
+     * Unless the list is empty, all event handler attributes (`on*`) are stripped
+     * too. An empty list keeps them.
+     *
+     * @param string[]|string $attribs Set a list of attributes to strip, or set empty string to use default attributes, or an empty array to strip nothing.
      * @return void
      */
     public function strip_attributes($attribs = '')

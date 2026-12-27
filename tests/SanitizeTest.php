@@ -95,4 +95,79 @@ HTML
 
         self::assertSame($expected, $actual);
     }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function eventHandlerAttributeProvider(): array
+    {
+        return [
+            // Already present in the default blacklist.
+            'onclick' => ['onclick'],
+            'onmouseover' => ['onmouseover'],
+            // Missing from the default blacklist. c.f. issue #872
+            'onmouseenter' => ['onmouseenter'],
+            'onmouseleave' => ['onmouseleave'],
+            'onwheel' => ['onwheel'],
+            'onpointerenter' => ['onpointerenter'],
+            'ontoggle' => ['ontoggle'],
+            'onbeforetoggle' => ['onbeforetoggle'],
+            // Case-insensitive matching.
+            'OnMouseEnter' => ['OnMouseEnter'],
+        ];
+    }
+
+    /**
+     * Inline event handler attributes (whose name starts with "on") are
+     * JavaScript entry points and must always be stripped, even the ones not
+     * explicitly listed in the strip_attributes blacklist.
+     *
+     * @dataProvider eventHandlerAttributeProvider
+     */
+    public function testSanitizeStripsEventHandlerAttributes(string $attribute): void
+    {
+        $sanitize = new SimplePie_Sanitize();
+
+        $registry = new SimplePie_Registry();
+        $sanitize->set_registry($registry);
+
+        $given = '<h1 ' . $attribute . '="alert(1)">Heading</h1>';
+
+        $actual = $sanitize->sanitize($given, SIMPLEPIE_CONSTRUCT_HTML, 'http://example.com/');
+
+        self::assertSame('<h1>Heading</h1>', $actual);
+    }
+
+    public function testSanitizeStripsEventHandlerAttributesWithCustomList(): void
+    {
+        $sanitize = new SimplePie_Sanitize();
+        $sanitize->set_registry(new SimplePie_Registry());
+        $sanitize->strip_attributes(['id']);
+
+        self::assertSame(
+            '<h1 class="b">Heading</h1>',
+            $sanitize->sanitize('<h1 id="a" class="b" onwheel="handler()">Heading</h1>', SIMPLEPIE_CONSTRUCT_HTML)
+        );
+    }
+
+    public function testSanitizeKeepsEventHandlerAttributesWithEmptyList(): void
+    {
+        $sanitize = new SimplePie_Sanitize();
+        $sanitize->set_registry(new SimplePie_Registry());
+        $sanitize->strip_attributes([]);
+
+        $given = '<h1 id="a" onwheel="handler()">Heading</h1>';
+
+        self::assertSame($given, $sanitize->sanitize($given, SIMPLEPIE_CONSTRUCT_HTML));
+    }
+
+    public function testSanitizeKeepsAttributesThatAreNotEventHandlers(): void
+    {
+        $sanitize = new SimplePie_Sanitize();
+        $sanitize->set_registry(new SimplePie_Registry());
+
+        $given = '<a href="http://example.com/" title="onclick" data-onclick="x">link</a>';
+
+        self::assertSame($given, $sanitize->sanitize($given, SIMPLEPIE_CONSTRUCT_HTML, 'http://example.com/'));
+    }
 }
