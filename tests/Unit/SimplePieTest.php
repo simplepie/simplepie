@@ -3299,4 +3299,42 @@ XML;
         self::assertTrue($feed->init());
         self::assertSame('Feed Title', $feed->get_title());
     }
+
+    /**
+     * @return iterable<string, array{string, string, list<string>|null}>
+     */
+    public static function linkHeaderProvider(): iterable
+    {
+        yield 'only rel' => ['<https://example.com/feed>; rel=self', 'self', ['https://example.com/feed']];
+        yield 'parameter after rel' => ['<https://example.com/feed>; rel="self"; type="application/rss+xml"', 'self', ['https://example.com/feed']];
+        yield 'parameter before rel' => ['<https://example.com/feed>; type="application/rss+xml"; rel="self"', 'self', ['https://example.com/feed']];
+        yield 'unquoted parameters' => ['<https://example.com/feed>; rel=self; type=application/rss+xml', 'self', ['https://example.com/feed']];
+        yield 'several relation types' => ['<https://example.com/feed>; rel="alternate self"', 'self', ['https://example.com/feed']];
+        yield 'two links' => [
+            '<https://hub.example.com/>; rel="hub"; title="Hub", <https://example.com/feed>; rel="self"',
+            'hub',
+            ['https://hub.example.com/'],
+        ];
+        yield 'bare alternate' => ['<https://example.com/>; rel=alternate', 'alternate', ['https://example.com/']];
+        yield 'alternate representation of another type' => [
+            '<https://example.com/wp-json/wp/v2/categories/5>; rel="alternate"; title="JSON"; type="application/json"',
+            'alternate',
+            null,
+        ];
+        yield 'relation type that only starts the same' => ['<https://example.com/feed>; rel="selfish"', 'self', null];
+        yield 'rel of the next link' => ['<https://example.com/a>; title="a", <https://example.com/b>; rel="self"', 'self', ['https://example.com/b']];
+    }
+
+    /**
+     * @dataProvider linkHeaderProvider
+     *
+     * @param list<string>|null $expected
+     */
+    public function test_get_links_from_link_header(string $header, string $rel, ?array $expected): void
+    {
+        $feed = new SimplePie();
+        $feed->data['headers'] = ['link' => [$header]];
+
+        self::assertSame($expected, $feed->get_links($rel));
+    }
 }
