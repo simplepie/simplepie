@@ -111,12 +111,22 @@ class File implements Response
             if (!$force_fsockopen && function_exists('curl_exec')) {
                 $this->method = \SimplePie\SimplePie::FILE_SOURCE_REMOTE | \SimplePie\SimplePie::FILE_SOURCE_CURL;
                 $fp = self::curlInit($url, $timeout, $headers, $useragent, $curl_options);
+                if ($fp === null) {
+                    $this->error = 'cURL refused an option';
+                    $this->success = false;
+                    return;
+                }
                 $responseHeaders = curl_exec($fp);
                 if (curl_errno($fp) === CURLE_WRITE_ERROR || curl_errno($fp) === CURLE_BAD_CONTENT_ENCODING) {
                     if (\PHP_VERSION_ID < 80000) {
                         curl_close($fp);
                     }
                     $fp = self::curlInit($url, $timeout, $headers, $useragent, $curl_options, false);
+                    if ($fp === null) {
+                        $this->error = 'cURL refused an option';
+                        $this->success = false;
+                        return;
+                    }
                     $responseHeaders = curl_exec($fp);
                 }
                 $this->status_code = curl_getinfo($fp, CURLINFO_HTTP_CODE);
@@ -140,7 +150,8 @@ class File implements Response
                         if ((in_array($this->status_code, [300, 301, 302, 303, 307]) || $this->status_code > 307 && $this->status_code < 400) && ($locationHeader = $this->get_header_line('location')) !== '' && $this->redirects < $redirects) {
                             $this->redirects++;
                             $location = \SimplePie\Misc::absolutize_url($locationHeader, $url);
-                            if ($location === false) {
+                            if ($location === false || !\SimplePie\Misc::is_remote_uri($location)) {
+                                $this->status_code = 0;
                                 $this->error = "Invalid redirect location, trying to base “{$locationHeader}” onto “{$url}”";
                                 $this->success = false;
                                 return;
@@ -215,7 +226,8 @@ class File implements Response
                                 $this->redirects++;
                                 $location = \SimplePie\Misc::absolutize_url($locationHeader, $url);
                                 $this->permanentUrlMutable = $this->permanentUrlMutable && ($this->status_code == 301 || $this->status_code == 308);
-                                if ($location === false) {
+                                if ($location === false || !\SimplePie\Misc::is_remote_uri($location)) {
+                                    $this->status_code = 0;
                                     $this->error = "Invalid redirect location, trying to base “{$locationHeader}” onto “{$url}”";
                                     $this->success = false;
                                     return;
@@ -361,8 +373,14 @@ class File implements Response
      */
     private function set_headers(array $headers): void
     {
-        $this->parsed_headers = $headers;
-        $this->headers = self::flatten_headers($headers);
+        // PSR-7 responses keep the header name case they received, but the lookups here are lowercase.
+        $normalized = [];
+        foreach ($headers as $name => $values) {
+            $name = strtolower((string) $name);
+            $normalized[$name] = array_merge($normalized[$name] ?? [], $values);
+        }
+        $this->parsed_headers = $normalized;
+        $this->headers = self::flatten_headers($normalized);
         $this->last_headers = $this->headers;
     }
 
@@ -411,7 +429,7 @@ class File implements Response
     /**
      * @param array<string, string> $headers
      * @param array<int, mixed> $curl_options
-     * @return \CurlHandle
+     * @return ?\CurlHandle null if cURL refused an option
      */
     private static function curlInit(
         string $url,
@@ -454,7 +472,10 @@ class File implements Response
         curl_setopt($fp, CURLOPT_USERAGENT, $useragent);
         curl_setopt($fp, CURLOPT_HTTPHEADER, $headers2);
         foreach ($curl_options as $curl_param => $curl_value) {
-            curl_setopt($fp, $curl_param, $curl_value);
+            if (!curl_setopt($fp, $curl_param, $curl_value)) {
+                // Cancel the request rather than sending it without all options
+                return null;
+            }
         }
 
         return $fp;

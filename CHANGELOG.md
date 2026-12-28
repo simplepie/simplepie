@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - New method `SimplePie\SimplePie::get_icon_url()` for the feed favicon, taken from `atom:icon` or a square RSS 2.0 `image` (by @Alkarex in [#974](https://github.com/simplepie/simplepie/pull/974))
 - Publish [security policy](SECURITY.md) (by @jgalea in [#1013](https://github.com/simplepie/simplepie/pull/1013))
 - Feeds that incorrectly declare the namespace as `https://www.w3.org/2005/Atom` are now parsed as Atom (by @jgalea in [#1010](https://github.com/simplepie/simplepie/pull/1010))
+- New methods `SimplePie\Item::get_datetime()` and `SimplePie\Item::get_date_raw()` as replacements for `get_local_date()` (by @jgalea in [#996](https://github.com/simplepie/simplepie/pull/996))
 
 ### Changed
 
@@ -35,11 +36,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `SimplePie\Content\Type\Sniffer::__construct()` expects `File` as parameter instead of `mixed` again. This reverts accidental BC break from 1.9.0. (by @jtojnar in [#938](https://github.com/simplepie/simplepie/pull/938))
 - Feeds with whitespace before the XML declaration are parsed instead of being rejected as invalid XML (by @jgalea in [#1005](https://github.com/simplepie/simplepie/pull/1005))
 - `Psr18Client` resolves relative `Location` redirect headers against the current URL (by @ziegenberg in [#1018](https://github.com/simplepie/simplepie/pull/1018))
+- PSR-16 cache: Feeds reached through a redirect or autodiscovery are now loaded from the cache instead of being downloaded each time (by @jgalea in [#1036](https://github.com/simplepie/simplepie/pull/1036))
+- `Sanitize`: Strip all event handler attributes (those named `on*`, such as `onmouseenter`) instead of a fixed list. This also applies to a custom list passed to `strip_attributes()`, only an empty list turns it off (by @TowyTowy in [#987](https://github.com/simplepie/simplepie/pull/987))
 - Characters that are not allowed in XML 1.0 (such as stray control characters) are removed before parsing instead of making the whole feed fail (by @jgalea in [#1007](https://github.com/simplepie/simplepie/pull/1007))
 
 ### Deprecated
 
 - `SimplePie\SimplePie::set_item_limit()` is deprecated since it only affects multi-feed mode, which has been deprecated in SimplePie 1.9 (by @jtojnar in [#954](https://github.com/simplepie/simplepie/pull/954))
+- `SimplePie\Item::get_local_date()` is deprecated since it relies on `strftime()`, which is deprecated in PHP 8.1 and will be removed in PHP 9 (by @jgalea in [#996](https://github.com/simplepie/simplepie/pull/996))
 
 ### Removed
 

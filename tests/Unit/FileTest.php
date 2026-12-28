@@ -140,4 +140,47 @@ class FileTest extends TestCase
             $response->get_body_content()
         );
     }
+
+    public function testFromResponseFindsMixedCaseHeaders(): void
+    {
+        $response = $this->createStub(Response::class);
+        $response->method('get_final_requested_uri')->willReturn('https://example.com/feed.xml');
+        $response->method('get_status_code')->willReturn(200);
+        $response->method('get_headers')->willReturn([
+            'Content-Type' => ['application/rss+xml; charset=UTF-8'],
+            'X-Custom-Header' => ['a'],
+            'x-custom-header' => ['b'],
+        ]);
+
+        $file = File::fromResponse($response);
+
+        self::assertTrue($file->has_header('content-type'));
+        self::assertSame('application/rss+xml; charset=UTF-8', $file->get_header_line('Content-Type'));
+        self::assertSame(['a', 'b'], $file->get_header('x-custom-header'));
+    }
+
+    /**
+     * An option refused by cURL, here a proxy address too long for libcurl, must cancel the request,
+     * instead of connecting directly to the URL.
+     */
+    public function testRequestIsCancelledWhenCurlRefusesAnOption(): void
+    {
+        if (!function_exists('curl_exec')) {
+            self::markTestSkipped('requires cURL');
+        }
+        $server = stream_socket_server('tcp://127.0.0.1:0');
+        self::assertIsResource($server);
+        $address = stream_socket_get_name($server, false);
+        self::assertIsString($address);
+
+        $file = new File('http://' . $address . '/feed', 2, 0, [], 'SimplePie tests', false, [
+            CURLOPT_PROXY => str_repeat('a', 8000001) . '@192.0.2.1:3128',
+            CURLOPT_PROXYTYPE => CURLPROXY_HTTP,
+        ]);
+
+        self::assertFalse($file->success);
+        self::assertSame('cURL refused an option', $file->error);
+        self::assertFalse(@stream_socket_accept($server, 0), 'Direct connection to the URL');
+        fclose($server);
+    }
 }
