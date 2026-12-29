@@ -613,6 +613,9 @@ class SimplePie
      */
     public $check_modified = false;
 
+    /** @var bool Whether the feed was found through autodiscovery on the requested page */
+    private $is_discovered_feed = false;
+
     /**
      * @var array<string> Stores the default attributes to be stripped by strip_attributes().
      * @see SimplePie::strip_attributes()
@@ -1836,6 +1839,9 @@ class SimplePie
                         $this->data['final_url'] = $this->feed_url;
                         $this->data['permanent_url'] = $this->permanent_url;
                     }
+                    if ($this->is_discovered_feed) {
+                        $this->data['discovered'] = true;
+                    }
 
                     // Cache the file if caching is enabled
                     $this->data['cache_expiration_time'] = $this->cache_duration + time();
@@ -1900,6 +1906,8 @@ class SimplePie
      */
     protected function fetch_data(&$cache)
     {
+        $this->is_discovered_feed = false;
+
         if ($cache instanceof Base) {
             // @trigger_error(sprintf('Providing $cache as "\SimplePie\Cache\Base" in %s() is deprecated since SimplePie 1.8.0, please provide "\SimplePie\Cache\DataCache" implementation instead.', __METHOD__), \E_USER_DEPRECATED);
             $cache = new BaseDataCache($cache);
@@ -1953,7 +1961,8 @@ class SimplePie
                     // when requesting this file. (Note that it's up to the file to
                     // support this, but we don't always send the headers either.)
                     $this->check_modified = true;
-                    if (isset($this->data['headers']['last-modified']) || isset($this->data['headers']['etag'])) {
+                    // The headers of a discovered feed say nothing about the page that is requested here.
+                    if (!isset($this->data['discovered']) && (isset($this->data['headers']['last-modified']) || isset($this->data['headers']['etag']))) {
                         $headers = [
                             'Accept' => SimplePie::DEFAULT_HTTP_ACCEPT_HEADER,
                         ];
@@ -2095,6 +2104,7 @@ class SimplePie
                     } else {
                         if ($discovered) {
                             $file = $discovered;
+                            $this->is_discovered_feed = true;
                         } else {
                             // We need to unset this so that if SimplePie::set_file() has
                             // been called that object is untouched
