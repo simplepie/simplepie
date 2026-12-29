@@ -2905,8 +2905,21 @@ class SimplePie
             }
             // https://datatracker.ietf.org/doc/html/rfc8288
             if (is_string($link_headers) &&
-                preg_match_all('/<(?P<uri>[^>]+)>\s*;\s*rel\s*=\s*(?P<quote>"?)' . preg_quote($rel, '/') . '(?P=quote)\s*(?=,|$)/i', $link_headers, $matches)) {
-                return $matches['uri'];
+                preg_match_all('/<(?P<uri>[^>]+)>(?P<params>[^<]*)/', $link_headers, $links, \PREG_SET_ORDER)) {
+                $uris = [];
+                foreach ($links as $link) {
+                    // `rel` can be anywhere among the parameters and can list several relation types.
+                    // An `alternate` link with more parameters can be another representation, such as
+                    // a JSON API, so it must not replace the links of the feed.
+                    if (($rel !== 'alternate' || substr_count($link['params'], ';') === 1)
+                        && preg_match('/;\s*rel\s*=\s*(?|"([^"]*)"|([^";,]*))/i', $link['params'], $param)
+                        && preg_match('/(?:^|\s)' . preg_quote($rel, '/') . '(?:\s|$)/i', $param[1])) {
+                        $uris[] = $link['uri'];
+                    }
+                }
+                if ($uris !== []) {
+                    return $uris;
+                }
             }
         }
 
