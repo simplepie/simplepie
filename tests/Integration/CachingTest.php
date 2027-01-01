@@ -232,6 +232,49 @@ class CachingTest extends TestCase
         }
     }
 
+    public function testExpiredDiscoveredFeedIsNotRevalidatedAgainstThePage(): void
+    {
+        $server = new MockWebServer();
+        $server->start();
+        $server->setResponseOfPath('/feed', new MockWebServerResponse(
+            '<rss version="2.0"><channel><title>Test</title><item><title>Item</title></item></channel></rss>',
+            ['Content-Type: application/rss+xml', 'Last-Modified: Tue, 01 Dec 2026 00:00:00 GMT', 'ETag: "feed"']
+        ));
+        $server->setResponseOfPath('/page', new MockWebServerResponse(
+            '<html><head><link rel="alternate" type="application/rss+xml" href="/feed"></head></html>',
+            ['Content-Type: text/html']
+        ));
+
+        /** @var array<string, array<string, mixed>> $stored */
+        $stored = [];
+        $cache = $this->createMock(CacheInterface::class);
+        $cache->method('get')->willReturnCallback(function (string $key, $default) use (&$stored) {
+            return $stored[$key] ?? $default;
+        });
+        $cache->method('set')->willReturnCallback(function (string $key, $value) use (&$stored): bool {
+            $stored[$key] = ['cache_expiration_time' => 0] + $value;
+            return true;
+        });
+
+        try {
+            for ($i = 0; $i < 2; $i++) {
+                $feed = new SimplePie();
+                $feed->set_cache($cache);
+                $feed->set_feed_url($server->getServerRoot() . '/page');
+                self::assertTrue($feed->init());
+            }
+
+            $request = $server->getRequestByOffset(2);
+            self::assertNotNull($request);
+            self::assertSame('/page', $request->getRequestUri());
+            $headers = array_change_key_case($request->getHeaders());
+            self::assertArrayNotHasKey('if-modified-since', $headers);
+            self::assertArrayNotHasKey('if-none-match', $headers);
+        } finally {
+            $server->stop();
+        }
+    }
+
     /**
      * @return iterable<string, array{string, class-string, string}>
      */
