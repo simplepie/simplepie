@@ -3414,7 +3414,7 @@ class SimplePie
         $a_date = $a->get_date('U');
         $b_date = $b->get_date('U');
         if ($a_date && $b_date) {
-            return $a_date > $b_date ? -1 : 1;
+            return $b_date <=> $a_date;
         }
         // Sort items without dates to the top.
         if ($a_date) {
