@@ -3326,4 +3326,22 @@ XML;
         self::assertNotNull($item);
         self::assertSame("one\ttwo\nthree", $item->get_description());
     }
+
+    public function test_items_with_the_same_date_keep_their_feed_order(): void
+    {
+        $date = '<pubDate>Mon, 01 Jan 2024 00:00:00 GMT</pubDate>';
+        $feed = new SimplePie();
+        $feed->set_raw_data('<rss version="2.0"><channel><title>Feed Title</title>'
+            . '<item><title>First</title>' . $date . '</item>'
+            . '<item><title>Second</title>' . $date . '</item>'
+            . '<item><title>Third</title>' . $date . '</item>'
+            . '</channel></rss>');
+        $feed->enable_cache(false);
+
+        self::assertTrue($feed->init());
+        $titles = array_map(function (Item $item) {
+            return $item->get_title();
+        }, $feed->get_items());
+        self::assertSame(['First', 'Second', 'Third'], $titles);
+    }
 }
