@@ -320,6 +320,7 @@ class Date
         'ACT' => -18000,
         'ACWDT' => 35100,
         'ACWST' => 31500,
+        'ADT' => -10800,
         'AEDT' => 39600,
         'AEST' => 36000,
         'AFT' => 16200,
@@ -330,6 +331,9 @@ class Date
         'ANAST' => 46800,
         'ANAT' => 43200,
         'ART' => -10800,
+        'AST' => -14400,
+        'AWDT' => 32400,
+        'AWST' => 28800,
         'AZOST' => -3600,
         'AZST' => 18000,
         'AZT' => 14400,
@@ -351,6 +355,7 @@ class Date
         'CGT' => -10800,
         'CHADT' => 49500,
         'CHAST' => 45900,
+        'CHST' => 36000,
         'CIST' => -28800,
         'CKT' => -36000,
         'CLDT' => -10800,
@@ -393,7 +398,9 @@ class Date
         'HAST' => -36000,
         'HAT' => -9000,
         'HAY' => -28800,
+        'HDT' => -32400,
         'HKST' => 28800,
+        'HKT' => 28800,
         'HMT' => 18000,
         'HNA' => -14400,
         'HNC' => -21600,
@@ -402,10 +409,13 @@ class Date
         'HNR' => -25200,
         'HNT' => -12600,
         'HNY' => -32400,
+        'HST' => -36000,
+        'IDT' => 10800,
         'IRDT' => 16200,
         'IRKST' => 32400,
         'IRKT' => 28800,
         'IRST' => 12600,
+        'IST' => 19800,
         'JFDT' => -10800,
         'JFST' => -14400,
         'JST' => 32400,
@@ -425,12 +435,16 @@ class Date
         'MAGT' => 39600,
         'MAWT' => 21600,
         'MDT' => -21600,
+        'MEST' => 7200,
         'MESZ' => 7200,
+        'MET' => 3600,
         'MEZ' => 3600,
         'MHT' => 43200,
         'MIT' => -34200,
         'MNST' => 32400,
+        'MSD' => 14400,
         'MSDT' => 14400,
+        'MSK' => 10800,
         'MSST' => 10800,
         'MST' => -25200,
         'MUT' => 14400,
@@ -775,7 +789,8 @@ PCRE;
             $day = '([0-9]{1,2})';
             $hour = $minute = $second = '([0-9]{2})';
             $year = '([0-9]{2,4})';
-            $num_zone = '([+\-])([0-9]{2})([0-9]{2})';
+            // The offset can follow a name, as in "GMT+0530" or "UTC+05:30"
+            $num_zone = '(?:GMT|UTC)?([+\-])([0-9]{2}):?([0-9]{2})';
             $character_zone = '([A-Z]{1,5})';
             $zone = '(?:' . $num_zone . '|' . $character_zone . ')';
             $pcre = '/(?:' . $optional_fws . $day_name . $optional_fws . ',)?' . $optional_fws . $day . $fws . $month . $fws . $year . $fws . $hour . $optional_fws . ':' . $optional_fws . $minute . '(?:' . $optional_fws . ':' . $optional_fws . $second . ')?' . $fws . $zone . '/i';
