@@ -62,7 +62,7 @@ What comes in the package?
 6. `demo/` - A basic feed reader demo that shows off some of SimplePie's more
    noticeable features.
 7. `build/` - Scripts related to generating pieces of SimplePie
-8. `test/` - SimplePie's unit test suite.
+8. `tests/` - SimplePie's unit test suite.
 
 ### Where's `simplepie.inc`?
 Since SimplePie 1.3, we've split the classes into separate files to make it easier
