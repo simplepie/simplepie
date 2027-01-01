@@ -25,6 +25,26 @@ class EnclosureTest extends TestCase
     }
 
     /**
+     * @dataProvider getAacLinkProvider
+     */
+    public function test_aac_extension_without_type(string $link): void
+    {
+        $enclosure = new Enclosure($link);
+
+        self::assertSame('audio/aac', $enclosure->get_real_type());
+        self::assertSame('quicktime', $enclosure->get_handler());
+    }
+
+    /**
+     * @return iterable<array{string}>
+     */
+    public static function getAacLinkProvider(): iterable
+    {
+        yield 'aac' => ['http://example.com/episode.aac'];
+        yield 'adts' => ['http://example.com/episode.adts'];
+    }
+
+    /**
      * @dataProvider getLinkProvider
      */
     public function test_get_link(string $data, string $expected): void

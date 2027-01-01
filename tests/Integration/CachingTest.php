@@ -167,6 +167,127 @@ class CachingTest extends TestCase
     }
 
     /**
+     * @dataProvider provideIndirectFeedsAndCaches
+     */
+    public function testFeedFoundThroughAnotherUrlHasTheSameUrlsWhenLoadedFromCache(string $path, string $cacheClass, string $expectedPermanentPath): void
+    {
+        $server = new MockWebServer();
+        $server->start();
+        $server->setResponseOfPath('/directory/feed', new MockWebServerResponse(
+            '<rss version="2.0"><channel><title>Test</title><item><title>Item</title><link>item</link></item></channel></rss>',
+            ['Content-Type: application/rss+xml']
+        ));
+        $server->setResponseOfPath('/moved', new MockWebServerResponse('', ['Location: /directory/feed'], 301));
+        $server->setResponseOfPath('/found', new MockWebServerResponse('', ['Location: /directory/feed'], 302));
+        $server->setResponseOfPath('/page', new MockWebServerResponse(
+            '<html><head><link rel="alternate" type="application/rss+xml" href="/directory/feed"></head></html>',
+            ['Content-Type: text/html']
+        ));
+        $root = $server->getServerRoot();
+
+        /** @var array<string, mixed> $stored */
+        $stored = [];
+        $psr16 = $this->createMock(CacheInterface::class);
+        $psr16->method('get')->willReturnCallback(function (string $key, $default) use (&$stored) {
+            return $stored[$key] ?? $default;
+        });
+        $psr16->method('set')->willReturnCallback(function (string $key, $value) use (&$stored): bool {
+            $stored[$key] = $value;
+            return true;
+        });
+
+        /** @var array<mixed> $storedLegacy */
+        $storedLegacy = [];
+        BaseCacheWithCallbacksMock::setLoadCallback(function () use (&$storedLegacy): array {
+            return $storedLegacy;
+        });
+        BaseCacheWithCallbacksMock::setSaveCallback(function ($data) use (&$storedLegacy): bool {
+            $storedLegacy = $data instanceof SimplePie ? $data->data : $data;
+            return true;
+        });
+
+        try {
+            foreach (['downloaded', 'cached'] as $source) {
+                $feed = new SimplePie();
+                if ($cacheClass === CacheInterface::class) {
+                    $feed->set_cache($psr16);
+                } else {
+                    $feed->get_registry()->call(Cache::class, 'register', ['mock', BaseCacheWithCallbacksMock::class]);
+                    $feed->set_cache_location('mock');
+                }
+                $feed->set_feed_url($root . $path);
+
+                self::assertTrue($feed->init(), $source);
+                $item = $feed->get_item(0);
+                self::assertNotNull($item, $source);
+                self::assertSame($root . '/directory/item', $item->get_permalink(), $source);
+                self::assertSame($root . '/directory/feed', $feed->subscribe_url(), $source);
+                self::assertSame($root . $expectedPermanentPath, $feed->subscribe_url(true), $source);
+            }
+
+            self::assertNull($server->getRequestByOffset(2), 'The second load should not send requests');
+        } finally {
+            $server->stop();
+            BaseCacheWithCallbacksMock::resetAllCallbacks();
+        }
+    }
+
+    public function testExpiredDiscoveredFeedIsNotRevalidatedAgainstThePage(): void
+    {
+        $server = new MockWebServer();
+        $server->start();
+        $server->setResponseOfPath('/feed', new MockWebServerResponse(
+            '<rss version="2.0"><channel><title>Test</title><item><title>Item</title></item></channel></rss>',
+            ['Content-Type: application/rss+xml', 'Last-Modified: Tue, 01 Dec 2026 00:00:00 GMT', 'ETag: "feed"']
+        ));
+        $server->setResponseOfPath('/page', new MockWebServerResponse(
+            '<html><head><link rel="alternate" type="application/rss+xml" href="/feed"></head></html>',
+            ['Content-Type: text/html']
+        ));
+
+        /** @var array<string, array<string, mixed>> $stored */
+        $stored = [];
+        $cache = $this->createMock(CacheInterface::class);
+        $cache->method('get')->willReturnCallback(function (string $key, $default) use (&$stored) {
+            return $stored[$key] ?? $default;
+        });
+        $cache->method('set')->willReturnCallback(function (string $key, $value) use (&$stored): bool {
+            $stored[$key] = ['cache_expiration_time' => 0] + $value;
+            return true;
+        });
+
+        try {
+            for ($i = 0; $i < 2; $i++) {
+                $feed = new SimplePie();
+                $feed->set_cache($cache);
+                $feed->set_feed_url($server->getServerRoot() . '/page');
+                self::assertTrue($feed->init());
+            }
+
+            $request = $server->getRequestByOffset(2);
+            self::assertNotNull($request);
+            self::assertSame('/page', $request->getRequestUri());
+            $headers = array_change_key_case($request->getHeaders());
+            self::assertArrayNotHasKey('if-modified-since', $headers);
+            self::assertArrayNotHasKey('if-none-match', $headers);
+        } finally {
+            $server->stop();
+        }
+    }
+
+    /**
+     * @return iterable<string, array{string, class-string, string}>
+     */
+    public static function provideIndirectFeedsAndCaches(): iterable
+    {
+        foreach (['PSR-16' => CacheInterface::class, 'legacy' => Base::class] as $name => $cacheClass) {
+            yield "permanent redirect, $name cache" => ['/moved', $cacheClass, '/directory/feed'];
+            yield "temporary redirect, $name cache" => ['/found', $cacheClass, '/found'];
+            yield "autodiscovery, $name cache" => ['/page', $cacheClass, '/directory/feed'];
+        }
+    }
+
+    /**
      * @return array<string, array{string}>
      */
     public static function provideIndirectFeedPaths(): array
