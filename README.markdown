@@ -85,7 +85,7 @@ To execute the tests, for example during development, [composer](https://getcomp
 can be used.
 
 First, install composer as described [in the docs](https://getcomposer.org/download/).
-then install the SimplePie dependencies:
+Then install the SimplePie dependencies:
 ```shell
 $ php /path/to/composer.phar install
 ```
@@ -107,13 +107,16 @@ At the time of writing, a few additional dependencies need to be installed in
 the container for the tests to work. So in the container, run these commands:
 ```shell
 $ cd /src/simplepie
-$ docker-php-ext-configure sockets
 $ docker-php-ext-install sockets
-$ apt update
-$ apt install unzip
+$ apt-get update && apt-get install -y unzip
+$ curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
 ```
 
-Afterwards, all composer commands can be executed in the container as above.
+Afterwards, install the SimplePie dependencies and execute the tests:
+```shell
+$ composer install
+$ composer test
+```
 
 Need support?
 -------------
