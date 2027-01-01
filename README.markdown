@@ -62,7 +62,7 @@ What comes in the package?
 6. `demo/` - A basic feed reader demo that shows off some of SimplePie's more
    noticeable features.
 7. `build/` - Scripts related to generating pieces of SimplePie
-8. `test/` - SimplePie's unit test suite.
+8. `tests/` - SimplePie's unit test suite.
 
 ### Where's `simplepie.inc`?
 Since SimplePie 1.3, we've split the classes into separate files to make it easier
@@ -78,6 +78,45 @@ To start the demo
 2. Make sure that the cache folder inside of the demo folder is server-writable.
 3. Navigate your browser to the demo folder.
 
+How to run the tests
+-------------------------
+
+To execute the tests, for example during development, [composer](https://getcomposer.org/)
+can be used.
+
+First, install composer as described [in the docs](https://getcomposer.org/download/).
+Then install the SimplePie dependencies:
+```shell
+$ php /path/to/composer.phar install
+```
+The tests can be executed like this:
+```shell
+$ php /path/to/composer.phar test
+```
+
+Especially for verification of older PHP versions no longer available in your
+distro's package sources, the official
+[PHP docker container](https://hub.docker.com/_/php) might be useful.
+
+For example:
+```shell
+$ git clone https://github.com/simplepie/simplepie.git
+$ podman run -it -v "./simplepie:/src/simplepie" php:8.1 bash
+```
+At the time of writing, a few additional dependencies need to be installed in
+the container for the tests to work. So in the container, run these commands:
+```shell
+$ cd /src/simplepie
+$ docker-php-ext-install sockets
+$ apt-get update && apt-get install -y unzip
+$ curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
+```
+
+Afterwards, install the SimplePie dependencies and execute the tests:
+```shell
+$ composer install
+$ composer test
+```
 
 Need support?
 -------------
