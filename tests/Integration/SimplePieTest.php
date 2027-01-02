@@ -151,6 +151,41 @@ class SimplePieTest extends TestCase
         self::assertSame('Retrieved unsupported status code "429"', $simplepie->error());
     }
 
+    public function testFailedTransferAfterRedirectWithBodyIsReportedAsError(): void
+    {
+        $server = new MockWebServer();
+        $server->start();
+
+        // Promise more data than is sent, so that the transfer fails after the headers arrived.
+        $target = $server->setResponseOfPath(
+            '/truncated',
+            new MockWebServerResponse('<rss', [
+                'content-type: application/rss+xml',
+                'content-length: 1000',
+            ], 200)
+        );
+        $url = $server->setResponseOfPath(
+            '/redirect',
+            new MockWebServerResponse('<html><body>Moved</body></html>', [
+                'content-type: text/html',
+                'location: ' . $target,
+            ], 302)
+        );
+
+        $simplepie = new SimplePie();
+        $simplepie->enable_cache(false);
+        $simplepie->set_feed_url($url);
+
+        $return = $simplepie->init();
+
+        $server->stop();
+
+        self::assertFalse($return);
+        self::assertSame(200, $simplepie->status_code());
+        self::assertIsString($simplepie->error()); // For PHPStan
+        self::assertStringContainsString('cURL error 18:', $simplepie->error());
+    }
+
     public function testSimplePieReturnsCorrectStatusCodeOnServerConnectionError(): void
     {
         $url = 'https://example.invalid:404/this-server-does-not-exist';
@@ -567,6 +602,35 @@ HTML
         self::assertSame($selfUrl, $feed->get_link(0, 'self'), 'Link rel=self does not match');
         self::assertLessThanOrEqual(1, count($feed->get_links('self') ?? []), 'Link rel=self should not be promoted from HTML when it is already present in headers');
         self::assertSame($bogoUrl, $feed->get_link(0, 'bogo'), 'Link rel=bogo does not match');
+    }
+
+    public function testFsockopenIgnoresWrongContentEncodingHeader(): void
+    {
+        $server = new MockWebServer();
+        $server->start();
+
+        $body = file_get_contents(dirname(__FILE__, 2) . '/data/feed_rss-2.0.xml');
+        \assert($body !== false); // For PHPStan
+
+        $url = $server->setResponseOfPath(
+            '/wrong-content-encoding',
+            new MockWebServerResponse($body, [
+                'content-type: application/rss+xml',
+                'content-encoding: utf-8',
+            ], 200)
+        );
+
+        $feed = new SimplePie();
+        $feed->enable_cache(false);
+        $feed->force_fsockopen(true);
+        $feed->set_feed_url($url);
+
+        $return = $feed->init();
+        $server->stop();
+
+        $error = implode("\n", (array) ($feed->error() ?? '')); // For PHPStan
+        self::assertTrue($return, 'Failed fetching feed: ' . $error);
+        self::assertSame(200, $feed->status_code());
     }
 
     public function testSimplePieIgnoresBadContentEncodingHeader(): void
