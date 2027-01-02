@@ -79,6 +79,9 @@ class MiscTest extends TestCase
     {
         return [
             ["\xa1\xc4", "\xe2\x88\x9e", 'EUC-KR'],
+            ["\x8c\x63", '똠', 'EUC-KR'],
+            ["\x87\x40", '①', 'Shift_JIS'],
+            ["\xfb\xfc", '髙', 'Shift_JIS'],
         ];
     }
 

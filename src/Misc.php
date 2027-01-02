@@ -333,16 +333,16 @@ class Misc
     protected static function change_encoding_mbstring(string $data, string $input, string $output)
     {
         if ($input === 'windows-949') {
-            $input = 'EUC-KR';
+            $input = 'UHC';
         }
         if ($output === 'windows-949') {
-            $output = 'EUC-KR';
+            $output = 'UHC';
         }
         if ($input === 'Windows-31J') {
-            $input = 'SJIS';
+            $input = 'SJIS-win';
         }
         if ($output === 'Windows-31J') {
-            $output = 'SJIS';
+            $output = 'SJIS-win';
         }
 
         // Check that the encoding is supported
