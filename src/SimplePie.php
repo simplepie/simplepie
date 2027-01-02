@@ -2045,6 +2045,12 @@ class SimplePie
             return !empty($this->data);
         }
 
+        // The transfer can fail after the response headers arrived, e.g. because of a timeout.
+        if ($file instanceof File && !$file->success && $file->get_body_content() === '') {
+            $this->error = $file->error;
+            return !empty($this->data);
+        }
+
         if (!$this->force_feed) {
             // Check if the supplied URL is a feed, if it isn't, look for it.
             $locate = $this->registry->create(Locator::class, [

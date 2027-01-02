@@ -42,6 +42,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `Sanitize`: Strip all event handler attributes (those named `on*`, such as `onmouseenter`) instead of a fixed list. This also applies to a custom list passed to `strip_attributes()`, only an empty list turns it off (by @TowyTowy in [#987](https://github.com/simplepie/simplepie/pull/987))
 - Items with the same date are no longer reordered when sorting by date; on PHP 8.0+ they keep the order they have in the feed (by @omarmohelal in [#1039](https://github.com/simplepie/simplepie/pull/1039))
 - Dates with the time zones `IST`, `MSK`, `HKT`, `AST`, `HST` and others that were missing, or with an offset such as `GMT+0530`, are no longer read as UTC (by @victor-studios in [#1037](https://github.com/simplepie/simplepie/pull/1037))
+- Report the error of a transfer that failed after the response headers arrived, such as a timeout, instead of “A feed could not be found” or a `ValueError` on PHP 8.0+ with `mf2/mf2` installed (by @IonBazan in [#1020](https://github.com/simplepie/simplepie/pull/1020))
 
 ### Deprecated
 
