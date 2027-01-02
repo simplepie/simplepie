@@ -262,6 +262,11 @@ class Sanitize implements RegistryAware
     }
 
     /**
+     * Set the attributes to strip
+     *
+     * Unless the list is empty, all event handler attributes (`on*`) are stripped
+     * too. An empty list keeps them.
+     *
      * @param string[]|string $attribs
      * @return void
      */
@@ -479,6 +484,10 @@ class Sanitize implements RegistryAware
                     foreach ($this->strip_attributes as $attrib) {
                         $this->strip_attr($attrib, $xpath);
                     }
+
+                    // The strip_attributes blacklist cannot keep up with every
+                    // inline event handler attribute, so strip them all. c.f. issue #872
+                    $this->strip_event_handler_attributes($xpath);
                 }
 
                 if ($this->add_attributes) {
@@ -750,6 +759,37 @@ class Sanitize implements RegistryAware
         /** @var \DOMElement $element */
         foreach ($elements as $element) {
             $element->removeAttribute($attrib);
+        }
+    }
+
+    /**
+     * Strip all inline event handler attributes.
+     *
+     * According to the HTML standard, the name of an event handler always starts
+     * with "on" (e.g. `onclick`, `onmouseenter`, `onerror`).
+     * As new ones keep being added, they are matched by name instead of being
+     * listed one by one in {@see $strip_attributes}. c.f. issue #872
+     *
+     * @see https://html.spec.whatwg.org/multipage/webappapis.html#event-handler-attributes
+     */
+    private function strip_event_handler_attributes(DOMXPath $xpath): void
+    {
+        // Attribute names are lower-cased by the HTML parser, but normalise
+        // defensively so the match does not depend on that behaviour.
+        $attributes = $xpath->query(
+            '//@*[starts-with(translate(name(), \'ABCDEFGHIJKLMNOPQRSTUVWXYZ\', \'abcdefghijklmnopqrstuvwxyz\'), \'on\')]'
+        );
+
+        if ($attributes === false) {
+            return;
+        }
+
+        /** @var \DOMAttr $attribute */
+        foreach (iterator_to_array($attributes) as $attribute) {
+            $element = $attribute->ownerElement;
+            if ($element !== null) {
+                $element->removeAttribute($attribute->nodeName);
+            }
         }
     }
 

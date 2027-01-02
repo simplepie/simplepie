@@ -613,6 +613,9 @@ class SimplePie
      */
     public $check_modified = false;
 
+    /** @var bool Whether the feed was found through autodiscovery on the requested page */
+    private $is_discovered_feed = false;
+
     /**
      * @var array<string> Stores the default attributes to be stripped by strip_attributes().
      * @see SimplePie::strip_attributes()
@@ -1509,7 +1512,12 @@ class SimplePie
     }
 
     /**
-     * @param string[]|string $attribs
+     * Set the attributes to strip
+     *
+     * Unless the list is empty, all event handler attributes (`on*`) are stripped
+     * too. An empty list keeps them.
+     *
+     * @param string[]|string $attribs Set a list of attributes to strip, or set empty string to use default attributes, or an empty array to strip nothing.
      * @return void
      */
     public function strip_attributes($attribs = '')
@@ -1725,6 +1733,8 @@ class SimplePie
         $this->check_modified = false;
         $this->multifeed_objects = [];
         $cache = false;
+        $cacheKey = '';
+        $requestedUrl = $this->feed_url;
 
         if ($this->feed_url !== null) {
             $parsed_feed_url = $this->registry->call(Misc::class, 'parse_url', [$this->feed_url]);
@@ -1741,8 +1751,14 @@ class SimplePie
                 $cache = $this->get_cache($this->feed_url);
             }
 
+            // fetch_data() changes $this->feed_url when it follows a redirect or discovers a feed,
+            // but the next request will look for the URL we were given.
+            $cacheKey = $this->get_cache_filename($this->feed_url);
+
             // Fetch the data into $this->raw_data
             if (($fetched = $this->fetch_data($cache)) === true) {
+                $this->restore_urls_from_cache();
+
                 return true;
             } elseif ($fetched === false) {
                 return false;
@@ -1818,10 +1834,19 @@ class SimplePie
                     }
                     $this->data['build'] = Misc::get_build();
 
+                    // See restore_urls_from_cache()
+                    if ($this->feed_url !== $requestedUrl || $this->permanent_url !== $requestedUrl) {
+                        $this->data['final_url'] = $this->feed_url;
+                        $this->data['permanent_url'] = $this->permanent_url;
+                    }
+                    if ($this->is_discovered_feed) {
+                        $this->data['discovered'] = true;
+                    }
+
                     // Cache the file if caching is enabled
                     $this->data['cache_expiration_time'] = $this->cache_duration + time();
 
-                    if ($cache instanceof DataCache && !$cache->set_data($this->get_cache_filename($this->feed_url), $this->data, $this->cache_duration)) {
+                    if ($cache instanceof DataCache && !$cache->set_data($cacheKey, $this->data, $this->cache_duration)) {
                         trigger_error("$this->cache_location is not writable. Make sure you've set the correct relative or absolute path, and that the location is server-writable.", E_USER_WARNING);
                     }
                     return true;
@@ -1858,6 +1883,20 @@ class SimplePie
     }
 
     /**
+     * Restore the URLs of a cached feed that was reached through a redirect or autodiscovery
+     *
+     * Only the requested URL is known when the feed is loaded from the cache,
+     * but relative URLs have to be resolved against the URL of the feed.
+     */
+    private function restore_urls_from_cache(): void
+    {
+        if (isset($this->data['final_url'], $this->data['permanent_url'])) {
+            $this->feed_url = $this->data['final_url'];
+            $this->permanent_url = $this->data['permanent_url'];
+        }
+    }
+
+    /**
      * Fetch the data
      *
      * If the data is already cached, attempt to fetch it from there instead
@@ -1867,6 +1906,8 @@ class SimplePie
      */
     protected function fetch_data(&$cache)
     {
+        $this->is_discovered_feed = false;
+
         if ($cache instanceof Base) {
             // @trigger_error(sprintf('Providing $cache as "\SimplePie\Cache\Base" in %s() is deprecated since SimplePie 1.8.0, please provide "\SimplePie\Cache\DataCache" implementation instead.', __METHOD__), \E_USER_DEPRECATED);
             $cache = new BaseDataCache($cache);
@@ -1920,7 +1961,8 @@ class SimplePie
                     // when requesting this file. (Note that it's up to the file to
                     // support this, but we don't always send the headers either.)
                     $this->check_modified = true;
-                    if (isset($this->data['headers']['last-modified']) || isset($this->data['headers']['etag'])) {
+                    // The headers of a discovered feed say nothing about the page that is requested here.
+                    if (!isset($this->data['discovered']) && (isset($this->data['headers']['last-modified']) || isset($this->data['headers']['etag']))) {
                         $headers = [
                             'Accept' => SimplePie::DEFAULT_HTTP_ACCEPT_HEADER,
                         ];
@@ -2067,6 +2109,7 @@ class SimplePie
                     } else {
                         if ($discovered) {
                             $file = $discovered;
+                            $this->is_discovered_feed = true;
                         } else {
                             // We need to unset this so that if SimplePie::set_file() has
                             // been called that object is untouched
@@ -3376,7 +3419,7 @@ class SimplePie
         $a_date = $a->get_date('U');
         $b_date = $b->get_date('U');
         if ($a_date && $b_date) {
-            return $a_date > $b_date ? -1 : 1;
+            return $b_date <=> $a_date;
         }
         // Sort items without dates to the top.
         if ($a_date) {

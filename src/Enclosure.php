@@ -1078,7 +1078,7 @@ class Enclosure
                 // Audio mime-types
                 case 'aac':
                 case 'adts':
-                    $type = 'audio/acc';
+                    $type = 'audio/aac';
                     break;
 
                 case 'aif':

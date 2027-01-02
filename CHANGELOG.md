@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - New method `SimplePie\SimplePie::get_icon_url()` for the feed favicon, taken from `atom:icon` or a square RSS 2.0 `image` (by @Alkarex in [#974](https://github.com/simplepie/simplepie/pull/974))
 - Publish [security policy](SECURITY.md) (by @jgalea in [#1013](https://github.com/simplepie/simplepie/pull/1013))
 - Feeds that incorrectly declare the namespace as `https://www.w3.org/2005/Atom` are now parsed as Atom (by @jgalea in [#1010](https://github.com/simplepie/simplepie/pull/1010))
+- New methods `SimplePie\Item::get_datetime()` and `SimplePie\Item::get_date_raw()` as replacements for `get_local_date()` (by @jgalea in [#996](https://github.com/simplepie/simplepie/pull/996))
 
 ### Changed
 
@@ -21,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Enclosures with an `.aac` or `.adts` extension and no usable type are reported as `audio/aac` instead of the misspelled `audio/acc`, so they get a handler again (by @omarmohelal in [#1040](https://github.com/simplepie/simplepie/pull/1040))
 - Normalize the declared encoding to uppercase, so `utf-8` and `UTF-8` are no longer treated as different encodings (by @Alkarex in [#936](https://github.com/simplepie/simplepie/pull/936))
 - `File`: Use `CURLOPT_ACCEPT_ENCODING` instead of the renamed `CURLOPT_ENCODING` on cURL versions that support it (by @mmeier86 in [#960](https://github.com/simplepie/simplepie/pull/960))
 - `File`: Disable cURL content decoding when the server sends a `Content-Encoding` header cURL cannot handle (by @mmeier86 in [#962](https://github.com/simplepie/simplepie/pull/962))
@@ -35,10 +37,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `SimplePie\Content\Type\Sniffer::__construct()` expects `File` as parameter instead of `mixed` again. This reverts accidental BC break from 1.9.0. (by @jtojnar in [#938](https://github.com/simplepie/simplepie/pull/938))
 - Feeds with whitespace before the XML declaration are parsed instead of being rejected as invalid XML (by @jgalea in [#1005](https://github.com/simplepie/simplepie/pull/1005))
 - `Psr18Client` resolves relative `Location` redirect headers against the current URL (by @ziegenberg in [#1018](https://github.com/simplepie/simplepie/pull/1018))
+- PSR-16 cache: Feeds reached through a redirect or autodiscovery are now loaded from the cache instead of being downloaded each time (by @jgalea in [#1036](https://github.com/simplepie/simplepie/pull/1036), [#1042](https://github.com/simplepie/simplepie/pull/1042))
+- Cached feeds that were reached through a redirect or autodiscovery now resolve relative URLs against the URL of the feed instead of the requested URL (by @Art4 in [#1038](https://github.com/simplepie/simplepie/pull/1038))
+- `Sanitize`: Strip all event handler attributes (those named `on*`, such as `onmouseenter`) instead of a fixed list. This also applies to a custom list passed to `strip_attributes()`, only an empty list turns it off (by @TowyTowy in [#987](https://github.com/simplepie/simplepie/pull/987))
+- Items with the same date are no longer reordered when sorting by date; on PHP 8.0+ they keep the order they have in the feed (by @omarmohelal in [#1039](https://github.com/simplepie/simplepie/pull/1039))
+- Dates with the time zones `IST`, `MSK`, `HKT`, `AST`, `HST` and others that were missing, or with an offset such as `GMT+0530`, are no longer read as UTC (by @victor-studios in [#1037](https://github.com/simplepie/simplepie/pull/1037))
 
 ### Deprecated
 
 - `SimplePie\SimplePie::set_item_limit()` is deprecated since it only affects multi-feed mode, which has been deprecated in SimplePie 1.9 (by @jtojnar in [#954](https://github.com/simplepie/simplepie/pull/954))
+- `SimplePie\Item::get_local_date()` is deprecated since it relies on `strftime()`, which is deprecated in PHP 8.1 and will be removed in PHP 9 (by @jgalea in [#996](https://github.com/simplepie/simplepie/pull/996))
 
 ### Removed
 
