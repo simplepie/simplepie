@@ -129,4 +129,37 @@ class DateTest extends TestCase
             $date->date_rfc850('Saturday, 05-Nov-94 13:15:30 IST')
         );
     }
+
+    /**
+     * A comment whose content ends with an escaped backslash ("\\") must
+     * still be closed by the following ")"; the backslash escapes itself,
+     * not the parenthesis.
+     *
+     * @return iterable<string, array{string, string}>
+     */
+    public static function rfc2822CommentsProvider(): iterable
+    {
+        yield 'simple comment' => ['a(comment)b', 'ab'];
+        yield 'escaped closing paren' => ['a(esc\\)paren)b', 'ab'];
+        yield 'escaped backslash then close' => ['a(\\\\)b', 'ab'];
+        yield 'escaped backslash mid comment' => ['a(\\\\x)b', 'ab'];
+    }
+
+    /**
+     * @dataProvider rfc2822CommentsProvider
+     */
+    public function testRemoveRfc2822Comments(string $input, string $expected): void
+    {
+        $date = new Date();
+        self::assertSame($expected, $date->remove_rfc2822_comments($input));
+    }
+
+    public function testRfc2822WithCommentContainingEscapedBackslash(): void
+    {
+        $date = new Date();
+        self::assertSame(
+            784041330,
+            $date->date_rfc2822('Sat, 05 Nov 1994 13:15:30 (x\\\\) +0000')
+        );
+    }
 }

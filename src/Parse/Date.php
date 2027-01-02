@@ -742,23 +742,27 @@ PCRE;
             if ($pos === 0 || $string[$pos - 1] !== '\\') {
                 $depth++;
                 while ($depth && $position < $length) {
-                    $position += strcspn($string, '()', $position);
-                    if ($string[$position - 1] === '\\') {
-                        $position++;
-                        continue;
-                    } elseif (isset($string[$position])) {
-                        switch ($string[$position]) {
-                            case '(':
-                                $depth++;
-                                break;
-
-                            case ')':
-                                $depth--;
-                                break;
-                        }
-                        $position++;
-                    } else {
+                    $position += strcspn($string, '()\\', $position);
+                    if (!isset($string[$position])) {
                         break;
+                    }
+                    switch ($string[$position]) {
+                        case '\\':
+                            // Quoted pair: skip the backslash and the
+                            // character it escapes, so an escaped backslash
+                            // ("\\") does not hide a following delimiter.
+                            $position += 2;
+                            break;
+
+                        case '(':
+                            $depth++;
+                            $position++;
+                            break;
+
+                        case ')':
+                            $depth--;
+                            $position++;
+                            break;
                     }
                 }
             } else {
