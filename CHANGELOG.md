@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- RFC2822 dates with a comment whose content ends in an escaped backslash (`\\`) are parsed again instead of returning `false` (by @amalsaidov in [#1049](https://github.com/simplepie/simplepie/pull/1049))
 - Enclosures with an `.aac` or `.adts` extension and no usable type are reported as `audio/aac` instead of the misspelled `audio/acc`, so they get a handler again (by @omarmohelal in [#1040](https://github.com/simplepie/simplepie/pull/1040))
 - Normalize the declared encoding to uppercase, so `utf-8` and `UTF-8` are no longer treated as different encodings (by @Alkarex in [#936](https://github.com/simplepie/simplepie/pull/936))
 - `File`: Use `CURLOPT_ACCEPT_ENCODING` instead of the renamed `CURLOPT_ENCODING` on cURL versions that support it (by @mmeier86 in [#960](https://github.com/simplepie/simplepie/pull/960))
